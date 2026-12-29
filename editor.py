@@ -277,7 +277,20 @@ def make_http_server(api, port):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=resource_path('ui'), **kwargs)
 
+        def trusted(self):
+            # Any web page can POST to 127.0.0.1, and save() writes wherever it is
+            # told to: take only our own page. The JSON type makes a foreign page
+            # ask for permission first (CORS), Host stops DNS rebinding.
+            own = {f'{h}:{self.server.server_address[1]}' for h in ('127.0.0.1', 'localhost')}
+            host, origin = self.headers.get('Host', ''), self.headers.get('Origin')
+            return (host in own and origin in (None, f'http://{host}')
+                    and self.headers.get_content_type() == 'application/json')
+
         def do_POST(self):
+            if not self.trusted():
+                self.close_connection = True
+                self.send_error(403)
+                return
             name = self.path.rsplit('/', 1)[-1]
             args = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))) or b'[]')
             method = getattr(api, name, None) if not name.startswith('_') else None

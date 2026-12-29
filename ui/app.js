@@ -95,7 +95,7 @@
   const HTTP = params.has('dev') || params.has('http');
   const api = new Proxy({}, {
     get: (_, name) => (...args) => HTTP
-      ? fetch(`/api/${name}`, { method: 'POST', body: JSON.stringify(args) }).then(r => r.json())
+      ? fetch(`/api/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args) }).then(r => r.json())
       : window.pywebview.api[name](...args),
   });
   const bridgeReady = () => (HTTP || (window.pywebview && window.pywebview.api && window.pywebview.api.init))
